@@ -1,8 +1,16 @@
 {
   "name": "@tamminjp/360viewer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lightweight, dependency-free TypeScript library to display 360° photos with clickable hotspots for navigation, tooltips and custom actions.",
-  "keywords": ["360", "panorama", "equirectangular", "virtual tour", "webgl", "hotspots", "viewer"],
+  "keywords": [
+    "360",
+    "panorama",
+    "equirectangular",
+    "virtual tour",
+    "webgl",
+    "hotspots",
+    "viewer"
+  ],
   "license": "MIT",
   "author": "Jan Peter Tamminga",
   "repository": {
@@ -24,9 +32,15 @@
       "require": "./dist/360viewer.umd.cjs"
     }
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "sideEffects": false,
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.build.json && vite build",
