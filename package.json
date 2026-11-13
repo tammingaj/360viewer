@@ -1,6 +1,6 @@
 {
   "name": "@tamminjp/360viewer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Lightweight, dependency-free TypeScript library to display 360° photos with clickable hotspots for navigation, tooltips and custom actions.",
   "keywords": [
     "360",
