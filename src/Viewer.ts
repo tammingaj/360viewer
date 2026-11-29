@@ -12,6 +12,7 @@ import {
   type ScreenPoint,
 } from './math';
 import { Renderer, type PanoTexture } from './Renderer';
+import { resolveSound, SoundManager } from './SoundManager';
 import { injectStyles } from './styles';
 import type {
   Hotspot,
@@ -26,8 +27,10 @@ import type {
 
 const DEFAULT_VIEW: View = { yaw: 0, pitch: 0, fov: 75 };
 
-type ResolvedOptions = Required<Omit<ViewerOptions, 'scenes' | 'firstScene' | 'view' | 'className'>> &
-  Pick<ViewerOptions, 'className'> & { view: View };
+type ResolvedOptions = Required<
+  Omit<ViewerOptions, 'scenes' | 'firstScene' | 'view' | 'className' | 'audioFadeDuration'>
+> &
+  Pick<ViewerOptions, 'className' | 'audioFadeDuration'> & { view: View };
 
 interface Animation {
   from: View;
@@ -68,6 +71,7 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
   private renderer: Renderer;
   private hotspotLayer: HotspotLayer;
   private controls: Controls;
+  private sound: SoundManager;
   private loader: HTMLElement;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -112,6 +116,8 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
       crossOrigin: 'anonymous',
       showLoader: true,
       preloadLinkedScenes: true,
+      audio: true,
+      volume: 1,
       ...stripUndefined(options),
       view: { ...DEFAULT_VIEW, ...options.view },
     } as ResolvedOptions;
@@ -161,6 +167,17 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
         trackpadRotate: this.options.trackpadRotate,
       },
     );
+
+    this.sound = new SoundManager(host.ownerDocument, {
+      enabled: this.options.audio,
+      volume: this.options.volume,
+      fadeDuration: this.audioFadeDuration(),
+      crossOrigin: this.options.crossOrigin,
+      onBlocked: () => {
+        if (this.currentScene) this.emit('audioblocked', { scene: this.currentScene });
+      },
+      onError: (error) => this.emit('error', { error, sceneId: this.currentScene?.id }),
+    });
 
     this.updateSize();
     if (typeof ResizeObserver !== 'undefined') {
@@ -271,6 +288,7 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
     }
 
     this.hotspotLayer.setHotspots(scene.hotspots);
+    this.sound.play(resolveSound(scene.sound));
     this.element.setAttribute('aria-label', scene.title ?? '360° panorama');
     this.lastInteraction = now;
     this.invalidate();
@@ -374,6 +392,28 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
     this.invalidate();
   }
 
+  // ================================================================ audio
+
+  /** Turn all scene soundscapes on or off. */
+  setAudioEnabled(enabled: boolean): void {
+    this.options.audio = enabled;
+    this.sound.setEnabled(enabled);
+  }
+
+  isAudioEnabled(): boolean {
+    return this.sound.isEnabled();
+  }
+
+  /** Set the master volume (0 – 1). Scene volumes are relative to it. */
+  setVolume(volume: number): void {
+    this.sound.setVolume(volume);
+    this.options.volume = this.sound.getVolume();
+  }
+
+  getVolume(): number {
+    return this.sound.getVolume();
+  }
+
   /** Change interaction options at runtime. */
   setOptions(
     options: Partial<
@@ -381,6 +421,7 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
         ViewerOptions,
         | 'minFov' | 'maxFov' | 'minPitch' | 'maxPitch' | 'keyboard' | 'zoom' | 'draggable'
         | 'inertia' | 'dragSensitivity' | 'trackpadRotate' | 'transitionDuration' | 'autoRotate' | 'autoRotateDelay'
+        | 'audio' | 'volume' | 'audioFadeDuration'
       >
     >,
   ): void {
@@ -393,6 +434,9 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
       dragSensitivity: this.options.dragSensitivity,
       trackpadRotate: this.options.trackpadRotate,
     });
+    this.sound.setEnabled(this.options.audio);
+    this.sound.setVolume(this.options.volume);
+    this.sound.setFadeDuration(this.audioFadeDuration());
     this.applyView(this.view);
     this.invalidate();
   }
@@ -436,6 +480,7 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
     this.cancelAnimation();
     this.resizeObserver?.disconnect();
     this.controls.destroy();
+    this.sound.destroy();
     this.hotspotLayer.clear();
     this.renderer.destroy();
     this.element.remove();
@@ -450,6 +495,10 @@ export class Viewer360 extends EventEmitter<ViewerEvents> implements ViewerLike 
     const scene = sceneId ? this.scenes.get(sceneId) : this.currentScene;
     if (!scene) throw new Error(`[360viewer] Unknown scene: ${sceneId ?? '(no current scene)'}`);
     return scene;
+  }
+
+  private audioFadeDuration(): number {
+    return this.options.audioFadeDuration ?? this.options.transitionDuration;
   }
 
   private assertAlive(): void {

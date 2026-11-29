@@ -18,6 +18,7 @@ export type {
   PanoramaSource,
   Scene,
   SceneConfig,
+  SceneSound,
   TooltipMode,
   View,
   ViewerEvents,

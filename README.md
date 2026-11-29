@@ -105,6 +105,37 @@ viewer.on('click', ({ yaw, pitch }) => {
 
 The demo (`npm run dev`) has this built in, and can load your own photo.
 
+## Soundscapes
+
+A scene can have an ambient sound that starts when the user arrives at it and cross-fades with the scene transition:
+
+```ts
+new Viewer360('#pano', {
+  scenes: [
+    { id: 'beach', src: 'beach.jpg', sound: { src: 'waves.mp3', volume: 0.6 } },
+    { id: 'forest', src: 'forest.jpg', sound: 'birds.mp3' }, // shorthand for { src }
+    { id: 'cellar', src: 'cellar.jpg' },                     // silence
+  ],
+  volume: 0.8, // master volume; each scene's volume is relative to it
+});
+```
+
+```ts
+interface SceneSound {
+  src: string;      // anything the browser's <audio> element can play
+  volume?: number;  // 0 – 1, relative to the master volume. Default 1
+  loop?: boolean;   // default true
+}
+```
+
+- The sound you hear is the scene's `volume` × the master `volume`.
+- When two scenes use the same `src`, the sound keeps playing across the move and only its volume changes.
+- `audio: false` (or `viewer.setAudioEnabled(false)`) turns all sound off. Nothing is downloaded while audio is off.
+- Sound pauses while the page is in a background tab.
+- Browsers don't play sound before the user has interacted with the page. When the first scene's sound is blocked, the viewer emits `audioblocked` and starts the sound by itself on the first click, tap or key press. Scenes reached through a hotspot click play right away.
+- Audio is loaded with the same `crossOrigin` setting as images, so audio on another origin needs CORS headers.
+- Volume goes through the Web Audio API, which also makes it work on iOS, where `<audio>` volume can't be changed from script.
+
 ## Options
 
 ```ts
@@ -115,7 +146,7 @@ new Viewer360(container, options);
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `scenes` | `[]` | Scenes to register: `{ id, src, title?, view?, hotspots? }`. `src` is a URL, or an image, canvas or `ImageBitmap`. |
+| `scenes` | `[]` | Scenes to register: `{ id, src, title?, view?, hotspots?, sound? }`. `src` is a URL, or an image, canvas or `ImageBitmap`. |
 | `firstScene` | first in `scenes` | Id of the scene to show first. |
 | `view` | `{ yaw: 0, pitch: 0, fov: 75 }` | Default view for scenes that don't set their own. |
 | `minFov` / `maxFov` | `30` / `100` | Zoom limits. |
@@ -132,6 +163,9 @@ new Viewer360(container, options);
 | `crossOrigin` | `'anonymous'` | `crossOrigin` attribute for images loaded from URLs. `null` leaves it unset. |
 | `showLoader` | `true` | Show a spinner while an image loads. |
 | `preloadLinkedScenes` | `true` | Preload the images that the current scene's hotspots link to. |
+| `audio` | `true` | Play scene soundscapes. `false` disables all audio. |
+| `volume` | `1` | Master volume, 0 – 1. Scene volumes are relative to it. |
+| `audioFadeDuration` | `transitionDuration` | Fade in and out of soundscapes in ms. |
 | `className` | | Extra class on the root element. |
 
 Browsers don't report whether a wheel event comes from a mouse wheel or a trackpad, so `trackpadRotate` guesses from the size and direction of the scroll. A mouse that scrolls in very small steps (some do on macOS) can be mistaken for a trackpad and look up and down instead of zooming; set `trackpadRotate: false` if that matters more to you than the swipe.
@@ -171,6 +205,13 @@ Animated moves and the cross-fade are skipped for users who have `prefers-reduce
 | `setAutoRotate(speed)` | Degrees per second; 0 stops. |
 | `setOptions(options)` | Change limits and interaction options at runtime. |
 
+### Audio
+
+| Method | Description |
+| --- | --- |
+| `setAudioEnabled(enabled)`, `isAudioEnabled()` | Turn all soundscapes on or off. |
+| `setVolume(volume)`, `getVolume()` | Master volume, 0 – 1. |
+
 ### Coordinates
 
 | Method | Description |
@@ -202,6 +243,7 @@ The package also exports `clearImageCache()`, the math helpers `projectToScreen`
 | `viewchange` | `{ yaw, pitch, fov }` | The camera moved. At most once per frame. |
 | `hotspotclick` | `{ hotspot, scene, originalEvent }` | A hotspot was clicked or activated with the keyboard. |
 | `click` | `{ yaw, pitch, originalEvent }` | The panorama itself was clicked without dragging. |
+| `audioblocked` | `{ scene }` | The browser blocked the scene's sound until the user interacts with the page. It starts by itself on the first click, tap or key press; use this to show a hint. |
 | `error` | `{ error, sceneId? }` | Something went wrong, such as an image that failed to load. |
 
 ## Styling

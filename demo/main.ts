@@ -185,12 +185,71 @@ const night = paintPanorama(
   },
 );
 
+// ------------------------------------------------------------ soundscapes
+// Generated as WAV files for the same reason: the demo needs no assets.
+
+const RATE = 22050;
+
+function wavUrl(seconds: number, sample: (t: number, random: () => number) => number): string {
+  const n = Math.round(seconds * RATE);
+  const buffer = new ArrayBuffer(44 + n * 2);
+  const v = new DataView(buffer);
+  const text = (offset: number, s: string): void => {
+    for (let i = 0; i < s.length; i++) v.setUint8(offset + i, s.charCodeAt(i));
+  };
+  text(0, 'RIFF');
+  v.setUint32(4, 36 + n * 2, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  text(36, 'data');
+  v.setUint32(40, n * 2, true);
+  const random = mulberry32(7);
+  for (let i = 0; i < n; i++) {
+    const x = Math.max(-1, Math.min(1, sample(i / RATE, random)));
+    v.setInt16(44 + i * 2, x * 32767, true);
+  }
+  return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+}
+
+const LOOP = 8; // seconds; all modulation below is periodic over the loop
+
+// Day: wind (low-passed noise swelling and fading) with an occasional chirp.
+let wind = 0;
+const daySound = wavUrl(LOOP, (t, random) => {
+  wind += 0.04 * (random() * 2 - 1 - wind);
+  const gust = 0.55 + 0.45 * Math.sin((2 * Math.PI * t) / LOOP) * Math.sin((2 * Math.PI * 3 * t) / LOOP);
+  let chirp = 0;
+  for (const start of [1.3, 1.55, 5.2, 5.4, 5.6]) {
+    const dt = t - start;
+    if (dt > 0 && dt < 0.12) {
+      const f = 3200 + 9000 * dt;
+      chirp += 0.25 * Math.sin(2 * Math.PI * f * dt) * Math.sin((Math.PI * dt) / 0.12);
+    }
+  }
+  return wind * 3 * gust + chirp;
+});
+
+// Night: crickets (a 4.4 kHz tone in short pulses, in groups of three).
+const nightSound = wavUrl(LOOP, (t) => {
+  const group = t % 0.8;
+  const pulse = group < 0.18 && group % 0.06 < 0.035 ? Math.sin((Math.PI * (group % 0.06)) / 0.035) : 0;
+  const swell = 0.6 + 0.4 * Math.sin((2 * Math.PI * t) / LOOP);
+  return 0.3 * pulse * swell * Math.sin(2 * Math.PI * 4400 * t);
+});
+
 // ------------------------------------------------------------ viewer
 
 const viewer = new Viewer360('#pano', {
   scenes: [
-    { id: 'day', title: 'Day', src: day, hotspots: dayHotspots },
-    { id: 'night', title: 'Night', src: night, hotspots: nightHotspots },
+    { id: 'day', title: 'Day', src: day, hotspots: dayHotspots, sound: { src: daySound, volume: 0.8 } },
+    { id: 'night', title: 'Night', src: night, hotspots: nightHotspots, sound: { src: nightSound, volume: 0.5 } },
   ],
 });
 
@@ -206,6 +265,9 @@ const hud = $<HTMLDivElement>('#hud');
 const dropCheckbox = $<HTMLInputElement>('#drop');
 const fileInput = $<HTMLInputElement>('#file');
 const autoRotateButton = $<HTMLButtonElement>('#autorotate');
+const soundCheckbox = $<HTMLInputElement>('#sound');
+const volumeSlider = $<HTMLInputElement>('#volume');
+const soundHint = $<HTMLParagraphElement>('#sound-hint');
 
 // On a phone the panel would cover most of the panorama, so start collapsed.
 if (window.innerWidth < 640) $<HTMLDetailsElement>('.panel').open = false;
@@ -242,6 +304,11 @@ viewer.on('scenechange', ({ scene, previousScene }) => {
   log(`scenechange: ${previousScene?.id ?? '(none)'} → ${scene.id}`);
 });
 viewer.on('hotspotclick', ({ hotspot }) => log(`hotspotclick: ${hotspot.id} (${hotspot.type})`));
+viewer.on('audioblocked', ({ scene }) => {
+  log(`audioblocked: ${scene.id}`);
+  soundHint.hidden = false;
+});
+document.addEventListener('pointerdown', () => (soundHint.hidden = true), { once: true });
 viewer.on('error', ({ error, sceneId }) => {
   log(`error${sceneId ? ` in ${sceneId}` : ''}: ${error instanceof Error ? error.message : String(error)}`);
 });
@@ -279,6 +346,11 @@ autoRotateButton.addEventListener('click', () => {
   autoRotateButton.setAttribute('aria-pressed', String(on));
   viewer.setAutoRotate(on ? 8 : 0);
 });
+
+soundCheckbox.checked = viewer.isAudioEnabled();
+soundCheckbox.addEventListener('change', () => viewer.setAudioEnabled(soundCheckbox.checked));
+volumeSlider.value = String(viewer.getVolume() * 100);
+volumeSlider.addEventListener('input', () => viewer.setVolume(Number(volumeSlider.value) / 100));
 
 $<HTMLButtonElement>('#fullscreen').addEventListener('click', () => {
   void viewer.toggleFullscreen();

@@ -9,11 +9,12 @@ A dependency-free TypeScript library that displays 360° (equirectangular) photo
 - `HotspotLayer.ts`: hotspots are DOM elements laid over the canvas, positioned each frame through `projectToScreen`, so they're CSS-styleable, keyboard-focusable and accessible.
 - `Controls.ts`: pointer drag with inertia, pinch, wheel zoom, trackpad two-finger swipe to look around (told apart from a mouse wheel by a heuristic in `isTrackpadSwipe`; ctrl+wheel is a trackpad pinch), keyboard (arrows/WASD, +/-), and click-vs-drag detection.
 - `math.ts`: spherical math. The shader in Renderer.ts mirrors `cameraToWorld`, so keep them in sync. Conventions: +y is up, yaw 0 / pitch 0 looks down -z, and +yaw turns right.
+- `SoundManager.ts`: per-scene soundscapes (`SceneConfig.sound`). One `<audio>` element per sound, routed through Web Audio gain nodes (iOS ignores `audio.volume`; falls back to it without Web Audio), cross-fades on scene change, keeps playing when the next scene has the same src, retries after a user gesture when autoplay is blocked, pauses in background tabs. Options `audio`, `volume`, `audioFadeDuration`.
 - `imageLoader.ts`: LRU-cached image loading and decoding.
 - `styles.ts`: default CSS, injected once and overridable through `--pv-*` custom properties.
 - `EventEmitter.ts`, `types.ts`, `index.ts` (public exports).
 
-Events: ready, loadstart, load, scenechange, viewchange, hotspotclick, click (yaw/pitch of a click on the panorama, for placing hotspots), error.
+Events: ready, loadstart, load, scenechange, viewchange, hotspotclick, click (yaw/pitch of a click on the panorama, for placing hotspots), audioblocked, error.
 
 Hotspot types: `scene` (navigates to `target`), `info` (tooltip, toggles on click), `custom` (handle via `onClick` or `hotspotclick`). `onClick` returning `false` skips the built-in behaviour.
 

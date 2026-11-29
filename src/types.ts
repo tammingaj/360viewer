@@ -79,6 +79,21 @@ export interface SceneConfig {
   /** Initial camera orientation when the scene is entered. */
   view?: Partial<View>;
   hotspots?: HotspotConfig[];
+  /**
+   * Ambient sound that starts when the scene is entered (and cross-fades with
+   * the scene transition). A string is shorthand for `{ src }`.
+   */
+  sound?: string | SceneSound;
+}
+
+/** A scene's soundscape. */
+export interface SceneSound {
+  /** URL of an audio file (anything the browser's `<audio>` element plays). */
+  src: string;
+  /** Volume relative to the viewer's master volume, 0 – 1. Default 1. */
+  volume?: number;
+  /** Repeat the sound while the scene is shown. Default true. */
+  loop?: boolean;
 }
 
 export interface Scene extends Omit<SceneConfig, 'hotspots'> {
@@ -127,6 +142,12 @@ export interface ViewerOptions {
   showLoader?: boolean;
   /** Preload the target images of scene hotspots in the current scene. Default true. */
   preloadLinkedScenes?: boolean;
+  /** Play scene soundscapes. Set to false to disable all audio. Default true. */
+  audio?: boolean;
+  /** Master volume, 0 – 1. Each scene's `sound.volume` is relative to it. Default 1. */
+  volume?: number;
+  /** Fade duration for soundscapes in ms. Defaults to `transitionDuration`. */
+  audioFadeDuration?: number;
 }
 
 /** Map of event names to payloads. */
@@ -145,6 +166,11 @@ export interface ViewerEvents {
   hotspotclick: { hotspot: Hotspot; scene: Scene; originalEvent: Event };
   /** The panorama (not a hotspot) was clicked without dragging. Handy for placing hotspots. */
   click: { yaw: number; pitch: number; originalEvent: MouseEvent };
+  /**
+   * The browser blocked a soundscape because the user hasn't interacted with
+   * the page yet. It starts by itself on the first click, tap or key press.
+   */
+  audioblocked: { scene: Scene };
   /** Something went wrong (e.g. an image failed to load). */
   error: { error: unknown; sceneId?: string };
 }
